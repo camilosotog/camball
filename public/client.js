@@ -5,7 +5,8 @@ const overlay = document.querySelector("#overlay");
 const joinForm = document.querySelector("#joinForm");
 const chatForm = document.querySelector("#chatForm");
 const chatInput = document.querySelector("#chatInput");
-const playersEl = document.querySelector("#players");
+const topPlayersRedEl = document.querySelector("#top-players-red");
+const topPlayersBlueEl = document.querySelector("#top-players-blue");
 const messagesEl = document.querySelector("#messages");
 const redScore = document.querySelector("#redScore");
 const blueScore = document.querySelector("#blueScore");
@@ -559,10 +560,21 @@ function drawPlayer(player, radius) {
   ctx.lineWidth = isMe ? 5 : 3;
   ctx.strokeStyle = isMe ? "#f1c863" : "rgba(255,255,255,0.75)";
   ctx.stroke();
+  // Nombre arriba
   ctx.fillStyle = "#edf4f2";
   ctx.font = "700 12px system-ui";
   ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
   ctx.fillText(player.name, player.x, player.y - radius - 9);
+
+  // Número dentro del círculo (centrado)
+  if (player.number || player.number === 0) {
+    ctx.font = "700 11px system-ui";
+    ctx.fillStyle = "#ffffff";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`${player.number}`, player.x, player.y);
+    ctx.textBaseline = "alphabetic";
+  }
 }
 
 function drawBall(ball, radius) {
@@ -576,15 +588,21 @@ function drawBall(ball, radius) {
 }
 
 function renderPlayersIfNeeded() {
-  const signature = state.players.map((p) => `${p.id}:${p.name}:${p.team}`).join("|");
+  const signature = state.players.map((p) => `${p.id}:${p.name}:${p.team}:${p.number ?? ''}`).join("|");
   if (signature === playersSignature) return;
   playersSignature = signature;
-  playersEl.innerHTML = "";
+  if (topPlayersRedEl) topPlayersRedEl.innerHTML = "";
+  if (topPlayersBlueEl) topPlayersBlueEl.innerHTML = "";
   for (const player of state.players) {
     const row = document.createElement("div");
     row.className = "player";
-    row.innerHTML = `<span class="dot ${player.team}"></span><span>${escapeHtml(player.name)}</span>`;
-    playersEl.append(row);
+    const numberHtml = (player.number || player.number === 0) ? `<span class="number">${escapeHtml(player.number)}</span>` : "";
+    row.innerHTML = `<span class="dot ${player.team}"></span>${numberHtml}<span>${escapeHtml(player.name)}</span>`;
+    if (player.team === "red") {
+      if (topPlayersRedEl) topPlayersRedEl.append(row);
+    } else {
+      if (topPlayersBlueEl) topPlayersBlueEl.append(row);
+    }
   }
 }
 

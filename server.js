@@ -13,15 +13,15 @@ const FIELD = {
   width: 1100,
   height: 620,
   wall: 20,
-  goalWidth: 172,
+  goalWidth: 150,
   cornerRadius: 78,
-  postRadius: 9,
+  postRadius: 7,
   playerRadius: 18,
-  ballRadius: 12,
+  ballRadius: 11,
   playerAccel: 0.38,
   playerMaxSpeed: 4.6,
   playerFriction: 0.9,
-  ballFriction: 0.986,
+  ballFriction: 0.985,
   kickMinPower: 2.8,
   kickMaxPower: 12.5,
   kickMaxChargeMs: 1100
@@ -149,6 +149,8 @@ function createPlayer(id, team) {
     input: { up: false, down: false, left: false, right: false },
     pendingKickPower: 0,
     lastKick: 0
+    ,
+    number: null
   };
 }
 
@@ -256,6 +258,14 @@ function handleCommand(player, text) {
 
     settings.durationMinutes = minutes;
     beginMatch(minutes, player.name);
+    return;
+  }
+
+  const numCmd = normalized.match(/^\/(\d{1,2})$/);
+  if (numCmd) {
+    const num = Math.max(0, Math.min(99, Number(numCmd[1])));
+    player.number = num;
+    sendTo(player.id, { type: "toast", text: `Tu numero de camiseta ahora es #${num}` });
     return;
   }
 
@@ -582,8 +592,8 @@ function maybeKick(player) {
 function checkGoal() {
   const goalTop = FIELD.height / 2 - FIELD.goalWidth / 2;
   const goalBottom = FIELD.height / 2 + FIELD.goalWidth / 2;
-  const crossedLeft = ball.x + FIELD.ballRadius < 0;
-  const crossedRight = ball.x - FIELD.ballRadius > FIELD.width;
+  const crossedLeft = ball.x - FIELD.ballRadius < 0;
+  const crossedRight = ball.x + FIELD.ballRadius > FIELD.width;
   const insideGoal = ball.y > goalTop && ball.y < goalBottom;
 
   if (insideGoal && crossedLeft) {
@@ -594,7 +604,6 @@ function checkGoal() {
       return;
     }
     countdown = 1.5;
-    broadcastSystem("Gol del equipo azul");
   }
 
   if (insideGoal && crossedRight) {
@@ -605,7 +614,6 @@ function checkGoal() {
       return;
     }
     countdown = 1.5;
-    broadcastSystem("Gol del equipo rojo");
   }
 }
 
@@ -642,6 +650,7 @@ function sendSnapshot() {
       id: player.id,
       name: player.name,
       team: player.team,
+      number: player.number ?? null,
       x: round(player.x),
       y: round(player.y),
       vx: round(player.vx),

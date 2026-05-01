@@ -3,20 +3,27 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Camball</title>
+    <title>Futbolito</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
     <main class="shell">
       <section class="topbar">
         <div>
-          <h1>Camball</h1>
           <p id="status">Conectando...</p>
         </div>
         <div class="scoreboard" aria-live="polite">
-          <span class="red">Rojo <strong id="redScore">0</strong></span>
-          <span class="timer" id="timer">00:00</span>
-          <span class="blue"><strong id="blueScore">0</strong> Azul</span>
+          <div class="team-score top-red">
+            <div class="team-name">Rojo</div>
+            <div class="team-score-value"><strong id="redScore">0</strong></div>
+            <div class="team-players top-players" id="top-players-red"></div>
+          </div>
+          <div class="timer" id="timer">00:00</div>
+          <div class="team-score top-blue">
+            <div class="team-name">Azul</div>
+            <div class="team-score-value"><strong id="blueScore">0</strong></div>
+            <div class="team-players top-players" id="top-players-blue"></div>
+          </div>
         </div>
       </section>
 
@@ -38,14 +45,21 @@
                   Azul
                 </label>
               </div>
+              <label for="name">Configurar Control</label>
               <div class="control-options">
                 <label>
                   <input type="radio" name="controlMode" value="classic" checked />
-                  Teclado + mouse
+                  <h2>Mover jugador:</h2>
+                  W+A+S+D o flechas
+                  <h2>Patear:</h2>
+                  Espacio o mouse
                 </label>
                 <label>
                   <input type="radio" name="controlMode" value="click" />
-                  Mantener clic + Ctrl derecho
+                  <h2>Mover jugador:</h2>
+                  Clic sostenido
+                  <h2>Patear:</h2>
+                  Ctrl derecho
                 </label>
               </div>
               <button type="submit">Entrar</button>
@@ -54,10 +68,7 @@
         </div>
 
         <aside class="side">
-          <div class="panel players">
-            <h2>Jugadores</h2>
-            <div id="players"></div>
-          </div>
+          <!-- players moved to topbar -->
 
           <div class="panel chat">
             <h2>Chat</h2>
