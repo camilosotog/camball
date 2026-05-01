@@ -120,9 +120,37 @@ h2 {
 }
 
 canvas {
+  cursor: crosshair;
   display: block;
   height: 100%;
   width: 100%;
+  touch-action: none;
+}
+
+.charge {
+  background: rgba(13, 17, 21, 0.82);
+  border: 1px solid rgba(237, 244, 242, 0.22);
+  border-radius: 999px;
+  bottom: 16px;
+  height: 12px;
+  left: 50%;
+  opacity: 0;
+  overflow: hidden;
+  position: absolute;
+  transform: translateX(-50%);
+  transition: opacity 120ms ease;
+  width: min(260px, 52%);
+}
+
+.charge.visible {
+  opacity: 1;
+}
+
+.charge span {
+  background: linear-gradient(90deg, #f1c863, #f05b5b);
+  display: block;
+  height: 100%;
+  width: 0;
 }
 
 .overlay {

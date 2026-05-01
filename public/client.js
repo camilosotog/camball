@@ -10,17 +10,20 @@ const messagesEl = document.querySelector("#messages");
 const redScore = document.querySelector("#redScore");
 const blueScore = document.querySelector("#blueScore");
 const timer = document.querySelector("#timer");
+const chargeMeter = document.querySelector("#chargeMeter");
 const pad = document.querySelector("#pad");
 const kickButton = document.querySelector("#kickButton");
 
 const keys = new Set();
-const input = { up: false, down: false, left: false, right: false, kick: false };
+const input = { up: false, down: false, left: false, right: false };
 const state = {
   id: null,
   field: { width: 960, height: 540, wall: 18, goalWidth: 150, playerRadius: 18, ballRadius: 12 },
   players: [],
   ball: { x: 480, y: 270 },
   score: { red: 0, blue: 0 },
+  settings: { durationMinutes: 3, goalLimit: 0 },
+  match: { running: false, timeLeft: 0, duration: 0 },
   countdown: 0
 };
 const renderState = {
@@ -31,14 +34,16 @@ const renderState = {
 let joined = false;
 let ws;
 let reconnectTimer;
-let matchSeconds = 0;
 let touchVector = { x: 0, y: 0 };
-let touchKick = false;
 let playersSignature = "";
+let chargingKick = false;
+let kickStartedAt = 0;
+let lastSentCharge = 0;
+const maxKickChargeMs = 1100;
 
 connect();
 requestAnimationFrame(draw);
-setInterval(updateTimer, 1000);
+requestAnimationFrame(updateChargeMeter);
 
 joinForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -65,23 +70,48 @@ window.addEventListener("keydown", (event) => {
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "KeyW", "KeyA", "KeyS", "KeyD"].includes(event.code)) {
     event.preventDefault();
   }
+  if (event.code === "Space" && !chargingKick) {
+    startKickCharge();
+  }
   keys.add(event.code);
   refreshInput();
 });
 
 window.addEventListener("keyup", (event) => {
   keys.delete(event.code);
+  if (event.code === "Space") {
+    releaseKick();
+  }
   refreshInput();
 });
 
 kickButton.addEventListener("pointerdown", () => {
-  touchKick = true;
-  refreshInput();
+  startKickCharge();
 });
 
 kickButton.addEventListener("pointerup", () => {
-  touchKick = false;
-  refreshInput();
+  releaseKick();
+});
+
+kickButton.addEventListener("pointercancel", () => {
+  releaseKick();
+});
+
+canvas.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  canvas.setPointerCapture(event.pointerId);
+  startKickCharge();
+});
+
+canvas.addEventListener("pointerup", (event) => {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  releaseKick();
+});
+
+canvas.addEventListener("pointercancel", () => {
+  releaseKick();
 });
 
 pad.addEventListener("pointerdown", handlePad);
@@ -104,6 +134,7 @@ function connect() {
     if (msg.type === "welcome") {
       state.id = msg.id;
       state.field = msg.field;
+      syncCanvasSize();
       const savedName = localStorage.getItem("camball:name");
       const savedTeam = localStorage.getItem("camball:team");
       if (savedName) document.querySelector("#name").value = savedName;
@@ -115,15 +146,18 @@ function connect() {
     }
     if (msg.type === "state") {
       Object.assign(state, msg);
+      syncCanvasSize();
       updateRenderTargets();
       renderPlayersIfNeeded();
       redScore.textContent = state.score.red;
       blueScore.textContent = state.score.blue;
+      updateTimer();
       return;
     }
     if (msg.type === "chat") addMessage(msg.name, msg.text, msg.team);
     if (msg.type === "system") addMessage("Sistema", msg.text);
     if (msg.type === "toast") addMessage("Sistema", msg.text);
+    if (msg.type === "clearChat") messagesEl.innerHTML = "";
   });
 
   ws.addEventListener("close", () => {
@@ -143,13 +177,45 @@ function refreshInput() {
   input.down = keys.has("ArrowDown") || keys.has("KeyS") || touchVector.y > 0.25;
   input.left = keys.has("ArrowLeft") || keys.has("KeyA") || touchVector.x < -0.25;
   input.right = keys.has("ArrowRight") || keys.has("KeyD") || touchVector.x > 0.25;
-  input.kick = keys.has("Space") || touchKick;
   sendInput();
 }
 
 function sendInput() {
   if (!joined) return;
   send({ type: "input", ...input });
+}
+
+function startKickCharge() {
+  if (!joined || chargingKick) return;
+  chargingKick = true;
+  kickStartedAt = performance.now();
+  lastSentCharge = 0;
+}
+
+function releaseKick() {
+  if (!joined || !chargingKick) return;
+  const kickPower = getKickCharge();
+  chargingKick = false;
+  lastSentCharge = 0;
+  send({ type: "input", ...input, kickReleased: true, kickPower });
+}
+
+function getKickCharge() {
+  if (!chargingKick) return 0;
+  const heldMs = performance.now() - kickStartedAt;
+  return clamp(heldMs / maxKickChargeMs, 0, 1);
+}
+
+function updateChargeMeter() {
+  const charge = getKickCharge();
+  if (chargeMeter) {
+    chargeMeter.classList.toggle("visible", chargingKick);
+    chargeMeter.querySelector("span").style.width = `${Math.round(charge * 100)}%`;
+  }
+  if (chargingKick && Math.abs(charge - lastSentCharge) > 0.08) {
+    lastSentCharge = charge;
+  }
+  requestAnimationFrame(updateChargeMeter);
 }
 
 function handlePad(event) {
@@ -168,7 +234,7 @@ function clearPad() {
 }
 
 function draw() {
-  const { width, height, wall, goalWidth, playerRadius, ballRadius } = state.field;
+  const { width, height, wall, goalWidth, playerRadius, ballRadius, cornerRadius, postRadius } = state.field;
   smoothRenderState();
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -180,9 +246,7 @@ function draw() {
     ctx.fillRect(x, 0, 120, height);
   }
 
-  ctx.strokeStyle = "rgba(255,255,255,0.72)";
-  ctx.lineWidth = 4;
-  ctx.strokeRect(wall, wall, width - wall * 2, height - wall * 2);
+  drawFieldBorder(wall, wall, width - wall * 2, height - wall * 2, cornerRadius);
 
   ctx.beginPath();
   ctx.moveTo(width / 2, wall);
@@ -194,8 +258,12 @@ function draw() {
   ctx.stroke();
 
   const goalTop = height / 2 - goalWidth / 2;
-  drawGoal(0, goalTop, wall, goalWidth, "#f05b5b");
-  drawGoal(width - wall, goalTop, wall, goalWidth, "#4ba3ff");
+  drawGoal(0, goalTop, wall, goalWidth, "#f05b5b", "left");
+  drawGoal(width - wall, goalTop, wall, goalWidth, "#4ba3ff", "right");
+  drawPost(wall, goalTop, postRadius);
+  drawPost(wall, goalTop + goalWidth, postRadius);
+  drawPost(width - wall, goalTop, postRadius);
+  drawPost(width - wall, goalTop + goalWidth, postRadius);
 
   for (const player of renderState.players) {
     drawPlayer(player, playerRadius);
@@ -214,7 +282,32 @@ function draw() {
     ctx.fillText(`Reinicio en ${state.countdown}`, width / 2, height / 2 + 38);
   }
 
+  if (state.match?.phase === "finished" && state.match.result) {
+    drawResult(width, height);
+  }
+
   requestAnimationFrame(draw);
+}
+
+function syncCanvasSize() {
+  if (canvas.width !== state.field.width) canvas.width = state.field.width;
+  if (canvas.height !== state.field.height) canvas.height = state.field.height;
+}
+
+function drawResult(width, height) {
+  const result = state.match.result;
+  ctx.fillStyle = "rgba(10,13,16,0.72)";
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = result.winnerTeam === "red" ? "#f05b5b" : result.winnerTeam === "blue" ? "#4ba3ff" : "#f1c863";
+  ctx.font = "800 68px system-ui";
+  ctx.textAlign = "center";
+  ctx.fillText(result.winnerTeam === "draw" ? "Empate" : `Gano ${result.winner}`, width / 2, height / 2 - 24);
+  ctx.fillStyle = "#edf4f2";
+  ctx.font = "800 42px system-ui";
+  ctx.fillText(`${result.score.red} - ${result.score.blue}`, width / 2, height / 2 + 34);
+  ctx.font = "700 18px system-ui";
+  ctx.fillStyle = "#9fb0ab";
+  ctx.fillText(result.reason, width / 2, height / 2 + 72);
 }
 
 function updateRenderTargets() {
@@ -250,11 +343,45 @@ function smoothRenderState() {
   renderState.ball.y = lerp(renderState.ball.y, state.ball.y + state.ball.vy * 1.5, 0.58);
 }
 
-function drawGoal(x, y, w, h, color) {
+function drawFieldBorder(x, y, w, h, radius) {
+  ctx.strokeStyle = "rgba(255,255,255,0.78)";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.stroke();
+}
+
+function drawGoal(x, y, w, h, color, side) {
   ctx.fillStyle = color;
-  ctx.globalAlpha = 0.28;
+  ctx.globalAlpha = 0.32;
   ctx.fillRect(x, y, w, h);
   ctx.globalAlpha = 1;
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  if (side === "left") {
+    ctx.moveTo(w, y);
+    ctx.lineTo(0, y);
+    ctx.lineTo(0, y + h);
+    ctx.lineTo(w, y + h);
+  } else {
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w, y + h);
+    ctx.lineTo(x, y + h);
+  }
+  ctx.stroke();
+}
+
+function drawPost(x, y, radius) {
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = "#f7f6ec";
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#1b2024";
+  ctx.stroke();
 }
 
 function drawPlayer(player, radius) {
@@ -307,10 +434,15 @@ function addMessage(name, text, team = "") {
 }
 
 function updateTimer() {
-  matchSeconds += 1;
-  const minutes = String(Math.floor(matchSeconds / 60)).padStart(2, "0");
-  const seconds = String(matchSeconds % 60).padStart(2, "0");
+  const remaining = Math.max(0, state.match?.timeLeft || 0);
+  const minutes = String(Math.floor(remaining / 60)).padStart(2, "0");
+  const seconds = String(remaining % 60).padStart(2, "0");
   timer.textContent = `${minutes}:${seconds}`;
+  if (state.match?.phase === "finished" && state.match.result) {
+    statusEl.textContent = state.match.result.summary;
+    return;
+  }
+  statusEl.textContent = state.match?.running ? "Partido en juego" : "Partido detenido";
 }
 
 function escapeHtml(value) {
