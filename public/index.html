@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Camball</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <section class="topbar">
+        <div>
+          <h1>Camball</h1>
+          <p id="status">Conectando...</p>
+        </div>
+        <div class="scoreboard" aria-live="polite">
+          <span class="red">Rojo <strong id="redScore">0</strong></span>
+          <span class="timer" id="timer">00:00</span>
+          <span class="blue"><strong id="blueScore">0</strong> Azul</span>
+        </div>
+      </section>
+
+      <section class="layout">
+        <div class="stage">
+          <canvas id="game" width="960" height="540"></canvas>
+          <div class="overlay" id="overlay">
+            <form id="joinForm" class="join">
+              <label for="name">Nombre</label>
+              <input id="name" name="name" maxlength="18" autocomplete="nickname" placeholder="Tu nombre" />
+              <div class="teams">
+                <label>
+                  <input type="radio" name="team" value="red" checked />
+                  Rojo
+                </label>
+                <label>
+                  <input type="radio" name="team" value="blue" />
+                  Azul
+                </label>
+              </div>
+              <button type="submit">Entrar</button>
+            </form>
+          </div>
+        </div>
+
+        <aside class="side">
+          <div class="panel players">
+            <h2>Jugadores</h2>
+            <div id="players"></div>
+          </div>
+
+          <div class="panel chat">
+            <h2>Chat</h2>
+            <div id="messages"></div>
+            <form id="chatForm">
+              <input id="chatInput" maxlength="120" placeholder="Mensaje" />
+              <button type="submit">Enviar</button>
+            </form>
+          </div>
+        </aside>
+      </section>
+
+      <div class="touch" id="touchControls">
+        <div class="pad" id="pad"><span></span></div>
+        <button class="kick" id="kickButton" type="button">Kick</button>
+      </div>
+    </main>
+
+    <script src="/client.js" type="module"></script>
+  </body>
+</html>

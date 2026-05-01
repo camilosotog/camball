@@ -1,0 +1,15 @@
+{
+  "name": "camball",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "ngrok": "ngrok http --url=flying-pleasing-stag.ngrok-free.app 4200"
+  },
+  "dependencies": {
+    "ws": "^8.17.1"
+  },
+  "devDependencies": {}
+}
