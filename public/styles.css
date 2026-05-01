@@ -195,13 +195,22 @@ canvas {
   width: 100%;
 }
 
-.teams {
+.teams,
+.control-options {
   display: grid;
   gap: 8px;
+}
+
+.teams {
   grid-template-columns: 1fr 1fr;
 }
 
-.teams label {
+.control-options {
+  grid-template-columns: 1fr;
+}
+
+.teams label,
+.control-options label {
   align-items: center;
   background: #11171b;
   border: 1px solid var(--line);
@@ -211,6 +220,11 @@ canvas {
   gap: 8px;
   justify-content: center;
   min-height: 40px;
+}
+
+.control-options label {
+  justify-content: flex-start;
+  padding: 0 10px;
 }
 
 button {

@@ -36,6 +36,9 @@ https://flying-pleasing-stag.ngrok-free.app
 - `/start2` inicia un partido de 2 minutos.
 - `/start10` inicia un partido de 10 minutos.
 - `/limit5` cambia el limite a 5 goles. `/limit0` quita el limite.
+- `/imagen https://...` cambia el cesped por una imagen.
+- `/imagen off` vuelve al cesped generado.
+- `/imagen reset` tambien vuelve al cesped generado.
 - `/stop` detiene el partido, deja el tiempo en 0 y reinicia los marcadores.
 
 ## Panel de partido

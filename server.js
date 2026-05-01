@@ -39,7 +39,7 @@ const MIME = {
 const players = new Map();
 const sockets = new Map();
 const score = { red: 0, blue: 0 };
-const settings = { durationMinutes: 3, goalLimit: 0 };
+const settings = { durationMinutes: 3, goalLimit: 0, fieldImageUrl: "" };
 let nextId = 1;
 let countdown = 0;
 let lastScorer = "";
@@ -266,7 +266,26 @@ function handleCommand(player, text) {
     return;
   }
 
-  sendTo(player.id, { type: "toast", text: "Comandos: /start, /start0,1, /limit5, /stop" });
+  const imageMatch = text.match(/^\/imagen(?:\s+(.+))?$/i);
+  if (imageMatch) {
+    const imageUrl = String(imageMatch[1] || "").trim();
+    if (!imageUrl || ["off", "none", "clear", "default", "reset"].includes(imageUrl.toLowerCase())) {
+      settings.fieldImageUrl = "";
+      broadcastSystem(`${player.name} quito la imagen del cesped`);
+      return;
+    }
+
+    if (!isAllowedImageUrl(imageUrl)) {
+      sendTo(player.id, { type: "toast", text: "Usa una URL http/https de imagen: /imagen https://..." });
+      return;
+    }
+
+    settings.fieldImageUrl = imageUrl.slice(0, 800);
+    broadcastSystem(`${player.name} cambio la imagen del cesped`);
+    return;
+  }
+
+  sendTo(player.id, { type: "toast", text: "Comandos: /start, /start0,1, /limit5, /imagen <url>, /stop" });
 }
 
 function handleControl(player, msg) {
@@ -689,6 +708,15 @@ function clampInt(value, min, max, fallback) {
 
 function formatMinutes(value) {
   return String(value).replace(".", ",");
+}
+
+function isAllowedImageUrl(value) {
+  try {
+    const url = new URL(value);
+    return ["http:", "https:"].includes(url.protocol);
+  } catch {
+    return false;
+  }
 }
 
 function clampNumber(value, min, max) {
